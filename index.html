@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JClaw — Outstanding Tasks</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background:#0a0a0f; color:#e2e8f0; min-height:100vh; }
+
+/* Header */
+.header { background: linear-gradient(135deg,#0d0d1a,#1a0a2e); padding:24px 32px; border-bottom:1px solid #1e1e3a; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.header h1 { font-size:1.4rem; font-weight:800; background:linear-gradient(135deg,#fff 0%,#818cf8 60%,#38bdf8 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.header-sub { font-size:0.85rem; color:#475569; }
+.stats { display:flex; gap:16px; flex-wrap:wrap; }
+.stat { background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.2); border-radius:8px; padding:6px 14px; font-size:0.8rem; color:#818cf8; }
+
+/* Board */
+.board { display:flex; gap:0; overflow-x:auto; padding:24px; min-height:calc(100vh - 100px); align-items:flex-start; }
+.board::-webkit-scrollbar { height:6px; } 
+.board::-webkit-scrollbar-track { background:#0f0f1a; }
+.board::-webkit-scrollbar-thumb { background:#2d2d4a; border-radius:3px; }
+
+/* Columns */
+.col { flex:0 0 290px; background:#0f1117; border:1px solid #1e293b; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; margin-right:16px; max-height:calc(100vh - 148px); }
+.col-header { padding:14px 16px; font-size:0.8rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; border-bottom:1px solid #1e293b; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+.col-count { background:rgba(255,255,255,0.08); border-radius:100px; padding:2px 8px; font-size:0.75rem; color:#94a3b8; }
+.col-body { overflow-y:auto; padding:12px; flex:1; }
+.col-body::-webkit-scrollbar { width:4px; }
+.col-body::-webkit-scrollbar-track { background:transparent; }
+.col-body::-webkit-scrollbar-thumb { background:#2d2d4a; border-radius:2px; }
+
+/* Column colors */
+.col-quick .col-header { color:#22c55e; background:rgba(34,197,94,0.06); border-bottom-color:rgba(34,197,94,0.15); }
+.col-hours .col-header { color:#38bdf8; background:rgba(56,189,248,0.06); border-bottom-color:rgba(56,189,248,0.15); }
+.col-halfday .col-header { color:#f59e0b; background:rgba(245,158,11,0.06); border-bottom-color:rgba(245,158,11,0.15); }
+.col-overnight .col-header { color:#a78bfa; background:rgba(167,139,250,0.06); border-bottom-color:rgba(167,139,250,0.15); }
+.col-blocked .col-header { color:#f43f5e; background:rgba(244,63,94,0.06); border-bottom-color:rgba(244,63,94,0.15); }
+.col-done .col-header { color:#64748b; background:rgba(100,116,139,0.06); border-bottom-color:rgba(100,116,139,0.15); }
+
+/* Cards */
+.card { background:#131825; border:1px solid #1e293b; border-radius:10px; padding:14px; margin-bottom:10px; cursor:pointer; transition:border-color 0.15s, transform 0.1s, box-shadow 0.15s; position:relative; }
+.card:hover { border-color:#334155; transform:translateY(-1px); box-shadow:0 4px 16px rgba(0,0,0,0.3); }
+.card.expanded { border-color:#475569; }
+.card-title { font-size:0.9rem; font-weight:600; color:#e2e8f0; margin-bottom:6px; line-height:1.3; }
+.card-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:0; }
+.tag { font-size:0.7rem; padding:2px 8px; border-radius:100px; font-weight:600; }
+.tag-infra { background:rgba(99,102,241,0.15); color:#818cf8; }
+.tag-cron { background:rgba(245,158,11,0.15); color:#f59e0b; }
+.tag-auth { background:rgba(239,68,68,0.15); color:#f87171; }
+.tag-build { background:rgba(56,189,248,0.15); color:#38bdf8; }
+.tag-crm { background:rgba(34,197,94,0.15); color:#22c55e; }
+.tag-personal { background:rgba(244,114,182,0.15); color:#f472b6; }
+.tag-blocked { background:rgba(244,63,94,0.15); color:#f43f5e; }
+.card-detail { margin-top:12px; padding-top:12px; border-top:1px solid #1e293b; display:none; }
+.card.expanded .card-detail { display:block; }
+.card-detail p { font-size:0.82rem; color:#64748b; line-height:1.6; }
+.card-detail .action { margin-top:10px; background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.2); border-radius:8px; padding:10px 12px; font-size:0.8rem; color:#94a3b8; }
+.card-detail .action strong { color:#818cf8; display:block; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px; }
+.priority { position:absolute; top:10px; right:10px; width:8px; height:8px; border-radius:50%; }
+.priority-high { background:#f43f5e; box-shadow:0 0 6px rgba(244,63,94,0.5); }
+.priority-med { background:#f59e0b; box-shadow:0 0 6px rgba(245,158,11,0.4); }
+.priority-low { background:#22c55e; box-shadow:0 0 6px rgba(34,197,94,0.3); }
+
+/* Drag styles */
+.card.dragging { opacity:0.4; transform:rotate(2deg); }
+.col-body.drag-over { background:rgba(99,102,241,0.06); border-radius:8px; }
+
+/* Filter bar */
+.filters { padding:12px 32px; border-bottom:1px solid #0f172a; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.filter-label { font-size:0.75rem; color:#475569; margin-right:4px; }
+.filter-btn { background:#0f1117; border:1px solid #1e293b; border-radius:100px; padding:5px 12px; font-size:0.75rem; color:#64748b; cursor:pointer; transition:all 0.15s; }
+.filter-btn:hover, .filter-btn.active { background:rgba(99,102,241,0.12); border-color:rgba(99,102,241,0.3); color:#818cf8; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🦊 JClaw — Task Board</h1>
+    <div class="header-sub">Updated Mar 27, 2026 · Drag cards to move · Click to expand</div>
+  </div>
+  <div class="stats">
+    <div class="stat" id="stat-total">18 tasks</div>
+    <div class="stat" id="stat-blocked">4 blocked</div>
+    <div class="stat" id="stat-done">0 done</div>
+  </div>
+</div>
+
+<div class="filters">
+  <span class="filter-label">Filter:</span>
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="infra">Infra</button>
+  <button class="filter-btn" data-filter="cron">Cron</button>
+  <button class="filter-btn" data-filter="auth">Auth</button>
+  <button class="filter-btn" data-filter="build">Build</button>
+  <button class="filter-btn" data-filter="crm">CRM</button>
+  <button class="filter-btn" data-filter="personal">Personal</button>
+</div>
+
+<div class="board" id="board">
+
+  <!-- COL 1: Quick Wins -->
+  <div class="col col-quick" data-col="quick">
+    <div class="col-header">⚡ Quick Wins &lt;30min <span class="col-count">4</span></div>
+    <div class="col-body" id="col-quick">
+
+      <div class="card" draggable="true" data-tags="infra,cron" data-id="1">
+        <div class="priority priority-high"></div>
+        <div class="card-title">Fix Board Report cron channel config</div>
+        <div class="card-meta"><span class="tag tag-cron">Cron</span><span class="tag tag-infra">Infra</span></div>
+        <div class="card-detail">
+          <p>Delivery error: "Channel required when multiple channels configured" — whatsapp/discord/imessage conflict. Fix is one <code>config.patch</code> call to hardcode <code>channel: discord</code>.</p>
+          <div class="action"><strong>Next action</strong>Run <code>gateway config.patch</code> to fix board report delivery config. 10 min.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="auth" data-id="2">
+        <div class="priority priority-high"></div>
+        <div class="card-title">Google Ads — Apply for Basic Access</div>
+        <div class="card-meta"><span class="tag tag-auth">Auth</span></div>
+        <div class="card-detail">
+          <p>API stuck on TEST ACCOUNT. JC needs to click "Access level" dropdown in Google Ads API Center → apply for Basic Access. Auto-approved in 1-2 business days. No build needed.</p>
+          <div class="action"><strong>Next action</strong>JC: Google Ads console → API Center → Access Level → Apply for Basic Access.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="auth" data-id="3">
+        <div class="priority priority-med"></div>
+        <div class="card-title">WhatsApp Morning Brief — fix delivery</div>
+        <div class="card-meta"><span class="tag tag-auth">Auth</span><span class="tag tag-cron">Cron</span></div>
+        <div class="card-detail">
+          <p>WA delivery never worked — cross-context restriction blocks Discord-bound sessions from sending to WhatsApp. Fix: JC sends one WhatsApp message to JClaw's number (+1-330) to create a WA session context, then I recreate the WA cron from there.</p>
+          <div class="action"><strong>Next action</strong>JC: send any WhatsApp message to JClaw's number. Takes 2 min.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="cron,infra" data-id="4">
+        <div class="priority priority-med"></div>
+        <div class="card-title">Fix overnight cron timeouts</div>
+        <div class="card-meta"><span class="tag tag-cron">Cron</span><span class="tag tag-infra">Infra</span></div>
+        <div class="card-detail">
+          <p>Self-Update Check + AI Research Brief both hitting timeout limits (90s/110s). consecutiveErrors: 2. Fix: increase timeout or simplify payloads.</p>
+          <div class="action"><strong>Next action</strong>Update cron job timeoutSeconds to 300+ for both jobs. 15 min.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- COL 2: 1-2 Hours -->
+  <div class="col col-hours" data-col="hours">
+    <div class="col-header">🕐 1–2 Hours <span class="col-count">4</span></div>
+    <div class="col-body" id="col-hours">
+
+      <div class="card" draggable="true" data-tags="build" data-id="5">
+        <div class="priority priority-med"></div>
+        <div class="card-title">Granola → Morning Brief integration</div>
+        <div class="card-meta"><span class="tag tag-build">Build</span></div>
+        <div class="card-detail">
+          <p>Adapt granola-scoop skill to pull last meeting's notes and feed them into morning-brief context before the next related meeting. Turns brief from generic → "you talked to this person about X last time."</p>
+          <div class="action"><strong>Next action</strong>Install granola-scoop, wire output to morning-brief job. Needs Granola app on JClaw.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="build,infra" data-id="6">
+        <div class="priority priority-low"></div>
+        <div class="card-title">Living pinned Open Loops message</div>
+        <div class="card-meta"><span class="tag tag-build">Build</span><span class="tag tag-infra">Infra</span></div>
+        <div class="card-detail">
+          <p>Open Loops digest currently posts a new message every 6h. Should update one pinned message in-place instead — zero noise, always current. You asked for this Mar 26, never built.</p>
+          <div class="action"><strong>Next action</strong>Modify Open Loops cron to edit a pinned message instead of posting new. 1h build.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="crm" data-id="7">
+        <div class="priority priority-low"></div>
+        <div class="card-title">Add Rob Moffat (Balderton) to CRM</div>
+        <div class="card-meta"><span class="tag tag-crm">CRM</span></div>
+        <div class="card-detail">
+          <p>Balderton Managing Partner met JC June 2025. That's a real evaluation. 9 months of silence = needs reactivation. Not in contacts yet. Add, generate materialized summary, flag for re-engage.</p>
+          <div class="action"><strong>Next action</strong>Add contact entity + email history + materialized summary to investors/contacts/.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="crm" data-id="8">
+        <div class="priority priority-high"></div>
+        <div class="card-title">Verify GA email (Mellisa Lachman)</div>
+        <div class="card-meta"><span class="tag tag-crm">CRM</span></div>
+        <div class="card-detail">
+          <p>CRM has bad email on file (mrajrup@ — doesn't match her name). Do NOT use until verified. General Atlantic is the lead round target. Bad email = blown outreach.</p>
+          <div class="action"><strong>Next action</strong>Search LinkedIn + GA website for correct email. Update CRM before any GA outreach.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- COL 3: Half Day -->
+  <div class="col col-halfday" data-col="halfday">
+    <div class="col-header">🕑 2–4 Hours <span class="col-count">4</span></div>
+    <div class="col-body" id="col-halfday">
+
+      <div class="card" draggable="true" data-tags="build,infra" data-id="9">
+        <div class="priority priority-high"></div>
+        <div class="card-title">CRM Sol → Dashboard automation</div>
+        <div class="card-meta"><span class="tag tag-build">Build</span><span class="tag tag-infra">Infra</span></div>
+        <div class="card-detail">
+          <p>From Mar 26 marketing meeting: Jesús + Alejandro's manual sales aren't captured in dashboard → it shows ~50% of real revenue. Automate CRM Sol data → marketing dashboard to eliminate duplicate work.</p>
+          <div class="action"><strong>Next action</strong>Map CRM Sol API / export → dashboard ingestion. 3h scoping + build.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="infra,cron" data-id="10">
+        <div class="priority priority-low"></div>
+        <div class="card-title">Prompt-cache optimizer scan</div>
+        <div class="card-meta"><span class="tag tag-infra">Infra</span><span class="tag tag-cron">Cron</span></div>
+        <div class="card-detail">
+          <p>Run prompt-cache-optimizer against all existing cron job prompts. Timestamp injections break caching and waste money. Potential 30-40% API cost reduction with better prompt structure.</p>
+          <div class="action"><strong>Next action</strong>Run audit scan, fix top cache-breaking patterns across 15 active crons.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="crm" data-id="11">
+        <div class="priority priority-high"></div>
+        <div class="card-title">a16z — James da Costa blurb OVERDUE</div>
+        <div class="card-meta"><span class="tag tag-crm">CRM</span></div>
+        <div class="card-detail">
+          <p>James da Costa asked for "quick blurb on the target for growth fund" after the Candosa Team Zoom (March 8). JC replied March 18 — tagged Waiting. This is the hottest active thread in the CRM. Overdue.</p>
+          <div class="action"><strong>Next action</strong>JC drafts blurb on LegalStart target. I format + send via jc@candosa.com. Do this now.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="build" data-id="12">
+        <div class="priority priority-low"></div>
+        <div class="card-title">Candosa brand-voice.md</div>
+        <div class="card-meta"><span class="tag tag-build">Build</span></div>
+        <div class="card-detail">
+          <p>Marketing agents are writing generic copy. Need a brand-voice.md: target customer (self-employed Spaniards), tone, what to avoid, ZenBusiness playbook context. Feed into all marketing crons.</p>
+          <div class="action"><strong>Next action</strong>Draft brand-voice.md, add to marketing agent context. 2h.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- COL 4: Overnight -->
+  <div class="col col-overnight" data-col="overnight">
+    <div class="col-header">🌙 Overnight Build <span class="col-count">2</span></div>
+    <div class="col-body" id="col-overnight">
+
+      <div class="card" draggable="true" data-tags="build,infra" data-id="13">
+        <div class="priority priority-med"></div>
+        <div class="card-title">Mission Control OS rebuild</div>
+        <div class="card-meta"><span class="tag tag-build">Build</span><span class="tag tag-infra">Infra</span></div>
+        <div class="card-detail">
+          <p>JC's final vision (Mar 26 end of session): one unified Life & Business OS. Not a collection of tools. Architecture discussed: Command Center → Business → Relationships → Personal → JClaw Ops. No build started yet.</p>
+          <div class="action"><strong>Next action</strong>Finalize architecture decision with JC → Opus overnight build. ~6-8h.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="build,infra" data-id="14">
+        <div class="priority priority-med"></div>
+        <div class="card-title">Agent Mesh — check completion</div>
+        <div class="card-meta"><span class="tag tag-build">Build</span><span class="tag tag-infra">Infra</span></div>
+        <div class="card-detail">
+          <p>Opus build scheduled for 12 AM Mar 27 (last night). Builds world-state.md, synthesis cron, event cascades, #🧠-synthesis channel. Need to verify if it completed or errored.</p>
+          <div class="action"><strong>Next action</strong>Check cron run history + #synthesis channel for completion report.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- COL 5: Blocked -->
+  <div class="col col-blocked" data-col="blocked">
+    <div class="col-header">⛔ Blocked on JC <span class="col-count">4</span></div>
+    <div class="col-body" id="col-blocked">
+
+      <div class="card" draggable="true" data-tags="personal" data-id="15">
+        <div class="priority priority-high"></div>
+        <div class="card-title">40th Birthday — start booking</div>
+        <div class="card-meta"><span class="tag tag-personal">Personal</span></div>
+        <div class="card-detail">
+          <p>May 9-11, Miami. "Fuego Blanco." Venue inquiry emails to Amara at Paraiso (Friday dinner) + Biscayne Lady (Saturday yacht) + Haute Retreats (villa). Draft approved Mar 26, never sent. Budget est. $45k-$95k.</p>
+          <div class="action"><strong>Next action</strong>JC confirms: send the booking inquiry emails now? I have the drafts ready.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="infra,auth" data-id="16">
+        <div class="priority priority-med"></div>
+        <div class="card-title">Vercel + Supabase + Stripe accounts</div>
+        <div class="card-meta"><span class="tag tag-infra">Infra</span><span class="tag tag-auth">Auth</span></div>
+        <div class="card-detail">
+          <p>Never created. Blocks any live-data dashboards (Mission Control needs Supabase). JC needs to sign up + hand over credentials.</p>
+          <div class="action"><strong>Next action</strong>JC creates accounts at vercel.com, supabase.com. Share tokens in chat.</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="personal" data-id="17">
+        <div class="priority priority-med"></div>
+        <div class="card-title">Instagram triager — review candidates</div>
+        <div class="card-meta"><span class="tag tag-personal">Personal</span></div>
+        <div class="card-detail">
+          <p>Miguel has 3-4 candidates with video ready. €500 + commissions. Would filter leads + manage Instagram DMs + work 50K Fixcal contact DB. 7-8 hot leads currently unanswered on Instagram.</p>
+          <div class="action"><strong>Next action</strong>JC reviews Miguel's candidate videos. Decision: hire or go AI-only?</div>
+        </div>
+      </div>
+
+      <div class="card" draggable="true" data-tags="personal" data-id="18">
+        <div class="priority priority-low"></div>
+        <div class="card-title">T&C trip Mar 28-29 — any planning?</div>
+        <div class="card-meta"><span class="tag tag-personal">Personal</span></div>
+        <div class="card-detail">
+          <p>Turks & Caicos trip is tomorrow. Zero planning done as of Mar 26 memory log. Hotels, transfers, activities — anything needed?</p>
+          <div class="action"><strong>Next action</strong>JC: is this fully sorted or do you need help with anything?</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- COL 6: Done -->
+  <div class="col col-done" data-col="done">
+    <div class="col-header">✅ Done <span class="col-count">0</span></div>
+    <div class="col-body" id="col-done">
+      <div style="padding:20px 8px; text-align:center; color:#334155; font-size:0.85rem;">Drag completed cards here</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Card expand/collapse
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('click', e => {
+    if (e.target.tagName === 'A') return;
+    card.classList.toggle('expanded');
+  });
+});
+
+// Drag and drop
+let dragCard = null;
+
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('dragstart', e => {
+    dragCard = card;
+    setTimeout(() => card.classList.add('dragging'), 0);
+  });
+  card.addEventListener('dragend', () => {
+    card.classList.remove('dragging');
+    document.querySelectorAll('.col-body').forEach(b => b.classList.remove('drag-over'));
+    dragCard = null;
+    updateStats();
+  });
+});
+
+document.querySelectorAll('.col-body').forEach(body => {
+  body.addEventListener('dragover', e => {
+    e.preventDefault();
+    body.classList.add('drag-over');
+  });
+  body.addEventListener('dragleave', () => body.classList.remove('drag-over'));
+  body.addEventListener('drop', e => {
+    e.preventDefault();
+    body.classList.remove('drag-over');
+    if (dragCard && dragCard.parentElement !== body) {
+      body.appendChild(dragCard);
+      updateColCounts();
+    }
+  });
+});
+
+function updateColCounts() {
+  document.querySelectorAll('.col').forEach(col => {
+    const count = col.querySelectorAll('.card').length;
+    col.querySelector('.col-count').textContent = count;
+  });
+}
+
+function updateStats() {
+  const total = document.querySelectorAll('.card').length;
+  const done = document.querySelectorAll('#col-done .card').length;
+  const blocked = document.querySelectorAll('.col-blocked .card').length;
+  document.getElementById('stat-total').textContent = total + ' tasks';
+  document.getElementById('stat-done').textContent = done + ' done';
+  document.getElementById('stat-blocked').textContent = blocked + ' blocked';
+}
+
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const filter = btn.dataset.filter;
+    document.querySelectorAll('.card').forEach(card => {
+      if (filter === 'all' || card.dataset.tags.includes(filter)) {
+        card.style.display = '';
+      } else {
+        card.style.display = 'none';
+      }
+    });
+    updateColCounts();
+  });
+});
+
+updateStats();
+</script>
+</body>
+</html>
